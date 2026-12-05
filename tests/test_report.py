@@ -65,3 +65,11 @@ def test_report_shows_ta1_for_envelope_faults_and_duplicates(tmp_path):
     assert "TA1*000000041*260117*0935*R*025" in page
     assert "<dt>TA105</dt><dd>025</dd>" in page
     assert "<b>1</b><small>Accepted</small>" in page
+
+
+def test_report_spells_out_control_bytes_in_the_source(tmp_path):
+    path = tmp_path / "control.edi"
+    path.write_bytes(b"\x00ISA\x07 bell\x7f")
+    page = render([path])
+    assert "\x00" not in page and "\x07" not in page and "\x7f" not in page
+    assert "\\x00ISA\\x07 bell\\x7f" in page

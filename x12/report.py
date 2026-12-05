@@ -1,6 +1,7 @@
 """Render one disposable receiver session as a self-contained HTML report."""
 
 import json
+import re
 from html import escape
 from pathlib import Path
 from string import Template
@@ -18,8 +19,13 @@ TITLES = {"850": "Purchase order", "856": "Ship notice", "810": "Invoice"}
 STATUS = {"A": "Accepted", "P": "Partial", "R": "Rejected"}
 
 
+CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
 def detail(label, value):
-    return f"<details><summary>{label}</summary><pre>{escape(value)}</pre></details>"
+    # Browsers drop NUL and most control bytes, so spell them out instead.
+    shown = CONTROL.sub(lambda match: f"\\x{ord(match.group()):02x}", value)
+    return f"<details><summary>{label}</summary><pre>{escape(shown)}</pre></details>"
 
 
 def transaction_view(tx):
