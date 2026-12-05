@@ -103,6 +103,7 @@ def test_unaddressable_input_does_not_consume_control_number(tmp_path, old, new)
         ("ISA*00*          *", "ISA*00*AUTHVALUE1*", "011"),
         ("*          *00*          *ZZ", "*          *01*          *ZZ", "012"),
         ("*00*          *ZZ*LAB-S", "*00*SECURITY01*ZZ*LAB-S", "013"),
+        ("*ZZ*LAB-RECEIVER   *", "*ZZ*LAB-OTHER      *", "009"),
         ("260117*0935", "260117*2561", "015"),
         ("*U*00401*", "*X*00401*", "016"),
         ("*00401*", "*00501*", "017"),
@@ -113,6 +114,8 @@ def test_unaddressable_input_does_not_consume_control_number(tmp_path, old, new)
         ("~GE*", "~ISA~GE*", "022"),
         ("~IEA*1*000000041~", "~", "023"),
         ("*41*X*", "*ABC*X*", "024"),
+        ("*LAB-SENDER*LAB-RECEIVER*", "*LAB-SENDER*LAB-R0CEIVER*", "024"),
+        ("*LAB-SENDER*LAB-RECEIVER*", "*LAB-SENDEWR*LAB-RECEIVER*", "024"),
     ],
 )
 def test_readable_envelope_faults_return_ta1_without_claiming_the_control(

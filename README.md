@@ -37,7 +37,7 @@ In the last command, `AK1*PO*41` identifies the incoming group. `AK2*850*0100` i
 | 856 ship notice | BSN, one shipment HL, one or more item HL/LIN/SN1 loops | Ship date and time, unique hierarchy IDs, item-to-shipment links, SKU and shipped quantity |
 | 810 invoice | BIG, one or more IT1, TDS | Invoice and order references, dates, item amounts and a total expressed in cents |
 
-Each interchange has one functional group. A group may carry several transactions of the same type. ISA uses fixed widths, mutually defined partner qualifiers, test mode and no authorization or security information. ISA supplies the separators. JSON preserves padding, empty positions, leading zeros, numeric text and transaction order. Output uses a canonical wire layout with no inter-segment newlines.
+Each interchange has one functional group. A group may carry several transactions of the same type. ISA uses fixed widths, mutually defined partner qualifiers, test mode and no authorization or security information. ISA08 and GS03 name LAB-RECEIVER, and GS02 repeats the ISA06 sender. ISA supplies the separators. JSON preserves padding, empty positions, leading zeros, numeric text and transaction order. Output uses a canonical wire layout with no inter-segment newlines.
 
 An addressable group or transaction error produces a 997 and exit code 2. AK3 and AK4 locate the first failing business segment and field in each rejected set. AK5 reports ST/SE issues. AK9 reports GS/GE issues or partial acceptance. For example, mismatched GS06 and GE02 produce group error 4. [997 reference](https://learn.microsoft.com/en-us/biztalk/core/x12-997-acknowledgment-error-codes)
 
@@ -46,6 +46,7 @@ An envelope the receiver can't accept gets a TA1 instead, also with exit code 2.
 | TA105 | Fault |
 | --- | --- |
 | 001 | ISA13 and IEA02 differ |
+| 009 | ISA08 names a receiver other than LAB-RECEIVER |
 | 010 to 013 | Authorization or security fields outside this agreement |
 | 014, 015 | Impossible interchange date or time |
 | 016, 017 | Standards identifier other than U, or a version other than 00401 |
@@ -53,7 +54,7 @@ An envelope the receiver can't accept gets a TA1 instead, also with exit code 2.
 | 021 | IEA01 doesn't match the number of GS segments |
 | 022 | An envelope segment inside the functional group |
 | 023 | Missing final terminator or IEA |
-| 024 | Unusable GS, a second functional group, composite elements or nonprintable characters |
+| 024 | Unusable GS, GS02 or GS03 that differs from the ISA partners, a second functional group, composite elements or nonprintable characters |
 | 025 | Duplicate interchange control number |
 
 This receiver never processes a group inside a faulty envelope, so TA104 is always R. Azure Logic Apps marks some of these codes E (accepted with errors) under its own engine policy. [TA1 reference](https://learn.microsoft.com/en-us/azure/logic-apps/logic-apps-enterprise-integration-x12-ta1-acknowledgment)

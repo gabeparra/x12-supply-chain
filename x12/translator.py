@@ -11,6 +11,7 @@ from .profile import FIELDS, GROUPS, Fault, read_body, valid_date, valid_time
 
 ISA_WIDTHS = (2, 10, 2, 10, 2, 15, 2, 15, 6, 4, 1, 5, 9, 1, 1, 1)
 PARTNER = re.compile(r"[A-Z0-9-]+ *")
+RECEIVER = "LAB-RECEIVER"
 
 
 class EnvelopeError(ValueError):
@@ -73,6 +74,7 @@ def isa_note(isa):
         (isa[2] == " " * 10, "011", "Unexpected authorization information"),
         (isa[3] == "00", "012", "Security qualifier outside this agreement"),
         (isa[4] == " " * 10, "013", "Unexpected security information"),
+        (isa[8].rstrip() == RECEIVER, "009", "Unknown interchange receiver ID"),
         (valid_date("20" + isa[9]), "014", "Invalid interchange date"),
         (valid_time(isa[10]), "015", "Invalid interchange time"),
         (isa[11] == "U", "016", "Unsupported interchange standards identifier"),
@@ -140,6 +142,8 @@ def split_wire(wire):
         or gs[7] != "X"
     ):
         raise EnvelopeError("Invalid GS routing fields", "024")
+    if gs[2] != isa[6].rstrip() or gs[3] != RECEIVER:
+        raise EnvelopeError("GS application IDs differ from the ISA partners", "024")
     payload = rows[2:-1]
     ge = payload.pop() if payload and payload[-1][0] == "GE" else []
     sets = []
@@ -297,7 +301,8 @@ def technical_ack(header, sequence, note, now):
     control = f"{sequence:09d}"
     if len(control) > 9:
         raise ValueError("Outbound control sequence exhausted")
-    out = ["ISA", "00", " " * 10, "00", " " * 10, "ZZ", isa[8], "ZZ", isa[6]]
+    # Always answer as this receiver, even when ISA08 named someone else.
+    out = ["ISA", "00", " " * 10, "00", " " * 10, "ZZ", f"{RECEIVER:<15}", "ZZ", isa[6]]
     out += [now.strftime("%y%m%d"), now.strftime("%H%M"), "U", "00401", control]
     out += ["0", "T", component]
     ta1 = ["TA1", isa[13], isa[9], isa[10], "R", note]
