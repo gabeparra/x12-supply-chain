@@ -9,3 +9,6 @@ test:
 demo:
 	$(RUN) python -m x12 decode examples/order.edi
 	$(RUN) python -m x12 receive examples/order.edi --ledger :memory:
+	$(RUN) python -m x12 reconcile examples/order.edi examples/invoice.edi
+	$(RUN) python -m x12 reconcile examples/order.edi \
+		examples/reconcile/invoice-same-total.edi; test $$? -eq 1

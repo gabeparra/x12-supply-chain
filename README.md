@@ -1,6 +1,6 @@
 # X12 supply chain
 
-A Python translator for three synthetic X12 004010 documents. An order for four paper boxes and two rolls of tape becomes a ship notice and a $16.00 invoice in the sample files. Each file is a separate interchange. The translator reads the business fields into editable JSON, writes the JSON back to X12 and can act as a receiver that returns a 997 functional acknowledgment, or a TA1 interchange acknowledgment when the envelope itself is rejected.
+A Python translator for three synthetic X12 004010 documents. An order for four paper boxes and two rolls of tape becomes a ship notice and a $16.00 invoice in the sample files. Each file is a separate interchange. The translator reads the business fields into editable JSON, writes the JSON back to X12 and can act as a receiver that returns a 997 functional acknowledgment, or a TA1 interchange acknowledgment when the envelope itself is rejected. It can also check an invoice against its order, line by line.
 
 ![Interchange desk showing the purchase order and its functional acknowledgment](docs/interchange-desk.png)
 
@@ -30,6 +30,61 @@ python3 -m x12 receive order.edi --ledger receipts.sqlite
 ```
 
 In the last command, `AK1*PO*41` identifies the incoming group. `AK2*850*0100` identifies the order. `AK9*A*1*1*1` means one declared, one received and one accepted. A second delivery exits with status 2, prints a duplicate notice on stderr and writes `TA1*000000041*260117*0935*R*025` inside a reply interchange on stdout. Use the same ledger across invocations. It allocates the outbound interchange control and claims the inbound sender, receiver and control number in one SQLite transaction.
+
+## Compare an order with its invoice
+
+`reconcile` reads one 850 and one 810 and checks whether the invoice bills what was ordered. It never writes a ledger or sends an acknowledgment.
+
+```sh
+python3 -m x12 reconcile examples/order.edi examples/invoice.edi
+```
+
+```text
+Order ORDER-12 dated 20260115
+Invoice INV-12 cites order ORDER-12 dated 20260115
+
+SKU        Ordered  Invoiced  PO price  Inv price  PO amt  Inv amt
+PAPER-BOX        4         4      3.25       3.25   13.00    13.00  ok
+RED-TAPE         2         2      1.50       1.50    3.00     3.00  ok
+
+Order total 16.00, invoice lines 16.00, invoice TDS 16.00
+MATCH: invoice agrees with the order on reference, lines and total
+```
+
+A matching total doesn't settle it. `examples/reconcile/invoice-same-total.edi` is a valid invoice for the same order that also comes to $16.00, and a receiver accepts it with `AK9*A`. The comparison still lists every difference:
+
+```sh
+python3 -m x12 reconcile examples/order.edi examples/reconcile/invoice-same-total.edi
+```
+
+```text
+Order ORDER-12 dated 20260115
+Invoice INV-12 cites order ORDER-12 dated 20260115
+
+SKU        Ordered  Invoiced  PO price  Inv price  PO amt  Inv amt
+PAPER-BOX        4         4      3.25       3.00   13.00    12.00  DIFF
+RED-TAPE         2         4      1.50       1.00    3.00     4.00  DIFF
+
+Order total 16.00, invoice lines 16.00, invoice TDS 16.00
+MISMATCH: 5 discrepancies
+  PAPER-BOX unit price: ordered 3.25, invoiced 3.00
+  PAPER-BOX line amount: ordered 13.00, invoiced 12.00
+  RED-TAPE quantity: ordered 2, invoiced 4
+  RED-TAPE unit price: ordered 1.50, invoiced 1.00
+  RED-TAPE line amount: ordered 3.00, invoiced 4.00
+```
+
+Exit status 0 means a match, 1 means at least one discrepancy and 2 means the pair can't be compared. Add `--json` for the same result as named fields.
+
+What it checks:
+
+- The order number and order date in BIG04 and BIG03 against BEG03 and BEG05.
+- For each SKU, quantity, unit price and line amount on both sides, plus SKUs that only one side lists.
+- The TDS total against the invoice's own lines and against the order total.
+
+Lines pair by SKU, not by line number. Lines that repeat a SKU at the same unit price are added together, so an invoice that splits four boxes into one and three still matches. A SKU listed at two different unit prices in one document is ambiguous, so the command stops with exit 2 instead of guessing which order line each one belongs to. Amounts are exact decimals from the wire text and are never rounded, so three items at 0.3333 total 0.9999 and don't match a TDS of 100 cents.
+
+Each file must hold one functional group with exactly one transaction of the right type that passes the same syntax checks as `decode`. Anything else, such as a ship notice, a group with two invoices, a syntax error or a broken envelope, exits 2 with the reason on stderr. The comparison doesn't depend on the 997 or TA1 outcome, and it doesn't use the 856, because the ship notice in this profile carries no order reference to match on.
 
 ## Local trading agreement
 
@@ -65,10 +120,10 @@ A TA1 goes out only when the separators, ISA field widths, ZZ partner IDs and th
 
 ## Verification
 
-`make test` runs Ruff and pytest. The golden files pair each wire example with its expected named JSON, in both directions. Hypothesis varies document type, control number, separators, SKU and price text and checks exact wire stability. A second property gives the same interchanges a mismatched IEA02 and checks that the TA1 uses the sender's separators and echoes the generated ISA13, date and time. Other tests check acknowledgment codes and counts, a partially accepted group, concurrent receipt claims, a golden TA1, every TA105 note in the table, readable versus unaddressable envelopes and a CLI round trip with replay from a separate process.
+`make test` runs Ruff and pytest. The golden files pair each wire example with its expected named JSON, in both directions. Hypothesis varies document type, control number, separators, SKU and price text and checks exact wire stability. A second property gives the same interchanges a mismatched IEA02 and checks that the TA1 uses the sender's separators and echoes the generated ISA13, date and time. The reconcile tests run the command on the matching sample and on syntactically accepted invoices with a wrong order number, short quantity, changed price, unordered SKU, a TDS that disagrees with its lines and line differences hidden behind an equal total. They also cover split lines, one SKU at two prices and inputs that can't be compared. Other tests check acknowledgment codes and counts, a partially accepted group, concurrent receipt claims, a golden TA1, every TA105 note in the table, readable versus unaddressable envelopes and a CLI round trip with replay from a separate process.
 
 ## Limits
 
-Personal lab with invented partners, SKUs and documents, run locally. The implementation covers the trading agreement above. General X12 validation, invoice reconciliation, AS2 transport, trading-partner certification and production traffic are outside the tested scope. A 997 records syntax acceptance under the local agreement. It carries no promise to fulfill an order.
+Personal lab with invented partners, SKUs and documents, run locally. The implementation covers the trading agreement above. General X12 validation, AS2 transport, trading-partner certification and production traffic are outside the tested scope. `reconcile` compares two sample documents under the rules above. It doesn't handle partial or multiple invoices for one order, credits, allowances, taxes, freight, units other than EA, receipt of goods or any accounting system. A 997 records syntax acceptance under the local agreement. It carries no promise to fulfill an order.
 
 MIT licensed. See [LICENSE](LICENSE).
