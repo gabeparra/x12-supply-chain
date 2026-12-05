@@ -65,7 +65,7 @@ A TA1 goes out only when the separators, ISA field widths, ZZ partner IDs and th
 
 ## Verification
 
-`make test` runs Ruff and pytest. The golden files pair each wire example with its expected named JSON, in both directions. Hypothesis varies document type, control number, separators, SKU and price text and checks exact wire stability. Other tests check acknowledgment codes and counts, a partially accepted group, concurrent receipt claims, a golden TA1, every TA105 note in the table, readable versus unaddressable envelopes and a CLI round trip with replay from a separate process.
+`make test` runs Ruff and pytest. The golden files pair each wire example with its expected named JSON, in both directions. Hypothesis varies document type, control number, separators, SKU and price text and checks exact wire stability. A second property gives the same interchanges a mismatched IEA02 and checks that the TA1 uses the sender's separators and echoes the generated ISA13, date and time. Other tests check acknowledgment codes and counts, a partially accepted group, concurrent receipt claims, a golden TA1, every TA105 note in the table, readable versus unaddressable envelopes and a CLI round trip with replay from a separate process.
 
 ## Limits
 

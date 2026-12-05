@@ -218,6 +218,30 @@ def test_generated_wires_are_stable(name, sku, control, separators, price):
     assert serialize(parse(wire)) == wire
 
 
+@given(
+    name=st.sampled_from(["order", "shipment", "invoice"]),
+    control=st.integers(min_value=0, max_value=999999999),
+    shift=st.integers(min_value=1, max_value=999999999),
+    separators=st.sampled_from([("*", "~"), ("|", "!"), ("^", "'")]),
+)
+def test_generated_trailer_mismatches_get_a_ta1_in_the_senders_syntax(
+    name, control, shift, separators
+):
+    trailer = (control + shift) % 1_000_000_000
+    wire = example(name)
+    wire = wire.replace(wire[90:99], f"{control:09d}")
+    wire = wire[: wire.rindex("IEA*1*")] + f"IEA*1*{trailer:09d}~"
+    element, end = separators
+    wire = wire.replace("*", element).replace("~", end)
+    with pytest.raises(InterchangeRejected) as caught:
+        receive(wire, ":memory:")
+    ta1 = caught.value.ack
+    assert (ta1[3], ta1[104], ta1[105]) == (element, ":", end)
+    rows = [row.split(element) for row in ta1.split(end)[:-1]]
+    assert rows[1] == ["TA1", f"{control:09d}", wire[70:76], wire[77:81], "R", "001"]
+    assert rows[2] == ["IEA", "0", rows[0][13]] and len(rows) == 3
+
+
 def test_cli_disk_round_trip_ack_and_replay(tmp_path):
     def run(*args):
         return subprocess.run(
