@@ -55,7 +55,8 @@ def single(wire, kind):
         item["lines"].append(record["line"])
     for item in items.values():
         item["amount"] = item["quantity"] * item["unit_price"]
-    return tx, items
+    # ISA05 through ISA08 identify the qualified interchange sender and receiver.
+    return document["isa"][4:8], tx, items
 
 
 def side(item):
@@ -71,8 +72,10 @@ def side(item):
 
 def reconcile(order_wire, invoice_wire):
     """Return the comparison, or raise NotComparable for unusable inputs."""
-    order, ordered = single(order_wire, "850")
-    invoice, invoiced = single(invoice_wire, "810")
+    order_partners, order, ordered = single(order_wire, "850")
+    invoice_partners, invoice, invoiced = single(invoice_wire, "810")
+    if order_partners != invoice_partners:
+        raise NotComparable("Order and invoice have different interchange partners")
     beg, big, tds = order["body"][0], invoice["body"][0], invoice["body"][-1]
     found = []
     if big["order_id"] != beg["order_id"]:

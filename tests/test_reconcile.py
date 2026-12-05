@@ -65,6 +65,14 @@ def compare(tmp_path, order, invoice):
     return result
 
 
+def test_order_reference_cannot_match_across_senders(tmp_path):
+    other = example("invoice").replace("LAB-SENDER", "ALT-SENDER")
+    assert receive(other, ":memory:")[1] == "A"
+    result = run(tmp_path, example("order"), other)
+    assert result.returncode == 2 and not result.stdout
+    assert "different interchange partners" in result.stderr
+
+
 def test_sample_invoice_matches_its_order():
     done = subprocess.run(
         [

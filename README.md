@@ -76,6 +76,8 @@ MISMATCH: 5 discrepancies
 
 Exit status 0 means a match, 1 means at least one discrepancy and 2 means the pair can't be compared. Add `--json` for the same result as named fields.
 
+Both samples arrive from the same interchange sender at the same receiver. The command checks those qualified partner IDs before comparing order references. Two suppliers can use the same order number, so a pair from different senders exits 2.
+
 What it checks:
 
 - The order number and order date in BIG04 and BIG03 against BEG03 and BEG05.
