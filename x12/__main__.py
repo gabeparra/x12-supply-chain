@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from .report import render
-from .translator import parse, receive, serialize
+from .translator import InterchangeRejected, parse, receive, serialize
 
 
 def main():
@@ -43,6 +43,8 @@ def main():
         AttributeError,
         OSError,
     ) as exc:
+        if isinstance(exc, InterchangeRejected):
+            sys.stdout.write(exc.ack)
         print(exc, file=sys.stderr)
         return 2
     return 0

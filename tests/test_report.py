@@ -53,3 +53,15 @@ def test_report_rejects_a_non_ascii_file_without_dropping_the_session(tmp_path):
     assert "PAPER-B\\xd6X" in page
     assert "<b>1</b><small>Accepted</small>" in page
     assert "<b>1</b><small>Need review</small>" in page
+
+
+def test_report_shows_ta1_for_envelope_faults_and_duplicates(tmp_path):
+    order = Path("examples/order.edi")
+    mismatch = tmp_path / "mismatch.edi"
+    mismatch.write_text(order.read_text().replace("IEA*1*000000041", "IEA*1*9"))
+    page = render([mismatch, order, order])
+    assert "TA1*000000041*260117*0935*R*001" in page
+    assert "Interchange acknowledgment" in page and "Complete TA1" in page
+    assert "TA1*000000041*260117*0935*R*025" in page
+    assert "<dt>TA105</dt><dd>025</dd>" in page
+    assert "<b>1</b><small>Accepted</small>" in page

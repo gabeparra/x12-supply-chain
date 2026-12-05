@@ -3,13 +3,21 @@ import sqlite3
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from x12.translator import parse, receive, serialize
+from x12.translator import (
+    InterchangeRejected,
+    interchange_header,
+    parse,
+    receive,
+    serialize,
+    technical_ack,
+)
 
 EXAMPLES = Path("examples")
 
@@ -70,24 +78,76 @@ def test_rejects_with_localized_997(name, before, after, expected):
 @pytest.mark.parametrize(
     ("old", "new"),
     [
-        ("IEA*1*000000041", "IEA*1*000000099"),
-        ("IEA*1*", "IEA*2*"),
-        ("*0*T*:", "*0*P*:"),
         ("*0*T*:", "*0*T**"),
         ("LAB-SENDER     *", "LAB-SENDER*"),
-        ("260117*0935", "260231*0960"),
-        ("*41*X*", "*ABC*X*"),
+        ("*ZZ*LAB-SENDER", "*01*LAB-SENDER"),
+        ("*000000041*0*T", "*00000004A*0*T"),
         ("ST*850*0100", "ST*850*AB"),
-        ("~IEA", "~GS~IEA"),
     ],
 )
 def test_unaddressable_input_does_not_consume_control_number(tmp_path, old, new):
     ledger = tmp_path / "ledger"
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as caught:
         receive(example().replace(old, new), ledger)
+    assert not isinstance(caught.value, InterchangeRejected)
     ack, status = receive(example(), ledger)
     assert status == "A"
     assert ack.endswith("GE*1*1~IEA*1*000000001~")
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "note"),
+    [
+        ("IEA*1*000000041", "IEA*1*000000099", "001"),
+        ("ISA*00*", "ISA*01*", "010"),
+        ("ISA*00*          *", "ISA*00*AUTHVALUE1*", "011"),
+        ("*          *00*          *ZZ", "*          *01*          *ZZ", "012"),
+        ("*00*          *ZZ*LAB-S", "*00*SECURITY01*ZZ*LAB-S", "013"),
+        ("260117*0935", "260117*2561", "015"),
+        ("*U*00401*", "*X*00401*", "016"),
+        ("*00401*", "*00501*", "017"),
+        ("*000000041*0*T*:", "*000000041*1*T*:", "019"),
+        ("*0*T*:", "*0*P*:", "020"),
+        ("IEA*1*", "IEA*2*", "021"),
+        ("~IEA", "~GS~IEA", "021"),
+        ("~GE*", "~ISA~GE*", "022"),
+        ("~IEA*1*000000041~", "~", "023"),
+        ("*41*X*", "*ABC*X*", "024"),
+    ],
+)
+def test_readable_envelope_faults_return_ta1_without_claiming_the_control(
+    tmp_path, old, new, note
+):
+    ledger = tmp_path / "ledger"
+    wire = example().replace(old, new, 1)
+    with pytest.raises(InterchangeRejected) as caught:
+        receive(wire, ledger)
+    ta1 = caught.value.ack
+    isa = wire[:105].split("*")
+    assert caught.value.note == note and isa[13] == "000000041"
+    assert f"~TA1*000000041*{isa[9]}*{isa[10]}*R*{note}~IEA*0*000000001~" in ta1
+    assert ta1[35:50].strip() == "LAB-RECEIVER"
+    assert ta1[54:69].strip() == "LAB-SENDER"
+    ack, status = receive(example(), ledger)
+    assert status == "A"
+    assert ack.endswith("GE*1*2~IEA*1*000000002~")
+
+
+def test_ta1_echoes_an_impossible_date_and_time_verbatim(tmp_path):
+    with pytest.raises(InterchangeRejected) as caught:
+        receive(example().replace("260117*0935", "260231*0960"), tmp_path / "l")
+    assert caught.value.note == "014"
+    assert "~TA1*000000041*260231*0960*R*014~" in caught.value.ack
+
+
+def test_golden_ta1_wire():
+    wire = example().replace("IEA*1*000000041", "IEA*1*000000099")
+    now = datetime(2026, 12, 5, 9, 30, tzinfo=UTC)
+    assert technical_ack(interchange_header(wire), 7, "001", now) == (
+        "ISA*00*          *00*          *ZZ*LAB-RECEIVER   *ZZ*LAB-SENDER     "
+        "*261205*0930*U*00401*000000007*0*T*:~"
+        "TA1*000000041*260117*0935*R*001~IEA*0*000000007~"
+    )
 
 
 def test_partial_acceptance_and_duplicate_transaction_control():
@@ -116,9 +176,13 @@ def test_two_simultaneous_receivers_claim_one_interchange(tmp_path):
             "Duplicate interchange control number",
         ]
     with sqlite3.connect(ledger) as db:
-        assert db.execute("select count(*) from receipts").fetchone() == (1,)
+        claims = "select count(*) from receipts where control is not null"
+        assert db.execute(claims).fetchone() == (1,)
+        # The loser's TA1 took outbound control 2 without claiming an interchange.
+        replies = "select count(*) from receipts where control is null"
+        assert db.execute(replies).fetchone() == (1,)
     other_sender = example().replace("LAB-SENDER", "LAB-SECOND")
-    assert "IEA*1*000000002~" in receive(other_sender, ledger)[0]
+    assert "IEA*1*000000003~" in receive(other_sender, ledger)[0]
 
 
 def test_conflicting_json_cannot_smuggle_a_segment():
@@ -176,5 +240,7 @@ def test_cli_disk_round_trip_ack_and_replay(tmp_path):
     assert reply.stdout[35:50].strip() == "LAB-RECEIVER"
     assert reply.stdout[54:69].strip() == "LAB-SENDER"
     replay = run("receive", wire, "--ledger", ledger)
-    assert replay.returncode == 2 and not replay.stdout
+    assert replay.returncode == 2
+    assert replay.stdout.endswith("~TA1*000000042*260117*0935*R*025~IEA*0*000000002~")
+    assert replay.stdout[35:50].strip() == "LAB-RECEIVER"
     assert "Duplicate interchange" in replay.stderr

@@ -6,7 +6,13 @@ from pathlib import Path
 from string import Template
 from tempfile import TemporaryDirectory
 
-from .translator import parse, receive, split_wire
+from .translator import (
+    EnvelopeError,
+    InterchangeRejected,
+    parse,
+    receive,
+    split_wire,
+)
 
 TITLES = {"850": "Purchase order", "856": "Ship notice", "810": "Invoice"}
 STATUS = {"A": "Accepted", "P": "Partial", "R": "Rejected"}
@@ -85,9 +91,33 @@ def inspect_file(path, ledger):
         )
         body += detail("Complete 997", "\n".join(ack_rows).strip()) + mapped
     except ValueError as error:
+        if isinstance(error, EnvelopeError) and error.note:
+            # Ask the receiver for the TA1 it sends for this readable envelope.
+            try:
+                receive(wire, ledger)
+            except ValueError as answered:
+                error = answered
         status = "Rejected"
         picture = wire
         body = f'<section class="section"><h3>Receiver notice</h3><p>{escape(str(error))}</p></section>'
+        if isinstance(error, InterchangeRejected):
+            isa, end = error.isa, error.ack[105]
+            route = f"{isa[6].strip()} → {isa[8].strip()}"
+            controls = "".join(
+                f"<div><dt>{label}</dt><dd>{escape(value)}</dd></div>"
+                for label, value in [
+                    ("ISA13", isa[13]),
+                    ("TA104", "R"),
+                    ("TA105", error.note),
+                ]
+            )
+            rows = error.ack.split(end)
+            body += (
+                '<section class="section"><h3>Interchange acknowledgment</h3><pre>'
+                + escape(next(row for row in rows if row.startswith("TA1")))
+                + "</pre></section>"
+                + detail("Complete TA1", "\n".join(rows).strip())
+            )
     if controls:
         body = f'<section class="section"><dl>{controls}</dl></section>' + body
     body += detail("Source interchange", picture)

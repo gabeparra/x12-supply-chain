@@ -10,6 +10,23 @@ from datetime import UTC, datetime
 from .profile import FIELDS, GROUPS, Fault, read_body, valid_date, valid_time
 
 ISA_WIDTHS = (2, 10, 2, 10, 2, 15, 2, 15, 6, 4, 1, 5, 9, 1, 1, 1)
+PARTNER = re.compile(r"[A-Z0-9-]+ *")
+
+
+class EnvelopeError(ValueError):
+    """An interchange envelope fault, with its TA105 note code when one applies."""
+
+    def __init__(self, reason, note=None):
+        super().__init__(reason)
+        self.note = note
+
+
+class InterchangeRejected(ValueError):
+    """The receiver answered an envelope fault with a TA1 instead of a 997."""
+
+    def __init__(self, reason, note, isa, ack):
+        super().__init__(reason)
+        self.note, self.isa, self.ack = note, isa, ack
 
 
 def digits(value, minimum, maximum):
@@ -27,16 +44,55 @@ class Envelope:
     iea: list
 
 
-def split_wire(wire):
+def interchange_header(wire):
+    """Return the separators and ISA only when a TA1 can echo them exactly."""
     if len(wire) < 106 or not wire.startswith("ISA"):
-        raise ValueError("Missing fixed-width ISA")
+        return None
     element, component, end = wire[3], wire[104], wire[105]
     separators = {element, component, end}
     if len(separators) != 3 or not separators.issubset(string.punctuation):
-        raise ValueError("Expected three distinct punctuation separators")
+        return None
+    isa = wire[:105].split(element)
+    if (
+        tuple(map(len, isa[1:])) != ISA_WIDTHS
+        or not all(value.isascii() and value.isprintable() for value in isa)
+        or isa[5] != "ZZ"
+        or isa[7] != "ZZ"
+        or not all(PARTNER.fullmatch(isa[i]) for i in (6, 8))
+        or not digits(isa[9], 6, 6)
+        or not digits(isa[10], 4, 4)
+        or not digits(isa[13], 9, 9)
+    ):
+        return None
+    return element, component, end, isa
+
+
+def isa_note(isa):
+    checks = [
+        (isa[1] == "00", "010", "Authorization qualifier outside this agreement"),
+        (isa[2] == " " * 10, "011", "Unexpected authorization information"),
+        (isa[3] == "00", "012", "Security qualifier outside this agreement"),
+        (isa[4] == " " * 10, "013", "Unexpected security information"),
+        (valid_date("20" + isa[9]), "014", "Invalid interchange date"),
+        (valid_time(isa[10]), "015", "Invalid interchange time"),
+        (isa[11] == "U", "016", "Unsupported interchange standards identifier"),
+        (isa[12] == "00401", "017", "Unsupported interchange version"),
+        (isa[14] == "0", "019", "Unsupported acknowledgment request"),
+        (isa[15] == "T", "020", "Test indicator outside this test agreement"),
+    ]
+    return next(((note, reason) for ok, note, reason in checks if not ok), None)
+
+
+def split_wire(wire):
+    if len(wire) < 106 or not wire.startswith("ISA"):
+        raise EnvelopeError("Missing fixed-width ISA")
+    element, component, end = wire[3], wire[104], wire[105]
+    separators = {element, component, end}
+    if len(separators) != 3 or not separators.issubset(string.punctuation):
+        raise EnvelopeError("Expected three distinct punctuation separators")
     pieces = wire.rstrip("\r\n").split(end)
     if pieces.pop() != "":
-        raise ValueError("Missing final segment terminator")
+        raise EnvelopeError("Missing final segment terminator", "023")
     rows = [piece.lstrip("\r\n").split(element) for piece in pieces]
     if any(
         not value.isascii() or not value.isprintable()
@@ -44,36 +100,34 @@ def split_wire(wire):
         for value in row
         if value
     ):
-        raise ValueError("Expected printable ASCII elements")
+        raise EnvelopeError("Expected printable ASCII elements", "024")
     isa = rows[0]
     if tuple(map(len, isa[1:])) != ISA_WIDTHS:
-        raise ValueError("Invalid ISA field widths")
+        raise EnvelopeError("Invalid ISA field widths")
     if (
-        isa[1:6] != ["00", " " * 10, "00", " " * 10, "ZZ"]
+        isa[5] != "ZZ"
         or isa[7] != "ZZ"
-        or not all(re.fullmatch(r"[A-Z0-9-]+ *", isa[i]) for i in (6, 8))
-        or not valid_date("20" + isa[9])
-        or not valid_time(isa[10])
-        or isa[11:13] != ["U", "00401"]
+        or not all(PARTNER.fullmatch(isa[i]) for i in (6, 8))
         or not digits(isa[13], 9, 9)
-        or isa[14:16] != ["0", "T"]
     ):
-        raise ValueError("ISA outside synthetic test profile")
+        raise EnvelopeError("ISA outside synthetic test profile")
+    fault = isa_note(isa)
+    if fault:
+        raise EnvelopeError(fault[1], fault[0])
     if any(component in value for value in isa[1:-1]) or any(
         component in value for row in rows[1:] for value in row
     ):
-        raise ValueError("Composite elements are outside the profile")
+        raise EnvelopeError("Composite elements are outside the profile", "024")
     iea = rows[-1]
-    if (
-        len(iea) != 3
-        or iea[0] != "IEA"
-        or not digits(iea[1], 1, 5)
-        or int(iea[1]) != 1
-        or iea[2] != isa[13]
-    ):
-        raise ValueError("Invalid IEA group count or interchange control number")
-    if len(rows) < 3 or sum(row[0] == "GS" for row in rows) != 1:
-        raise ValueError("Expected one functional group")
+    if len(iea) != 3 or iea[0] != "IEA":
+        raise EnvelopeError("Missing or malformed IEA", "023")
+    if iea[2] != isa[13]:
+        raise EnvelopeError("ISA13 and IEA02 differ", "001")
+    groups = sum(row[0] == "GS" for row in rows)
+    if not digits(iea[1], 1, 5) or int(iea[1]) != groups:
+        raise EnvelopeError("IEA01 does not match the functional groups", "021")
+    if len(rows) < 3 or groups != 1 or rows[1][0] != "GS":
+        raise EnvelopeError("Expected one functional group", "024")
     gs = rows[1]
     if (
         len(gs) != 9
@@ -85,7 +139,7 @@ def split_wire(wire):
         or not digits(gs[6], 1, 9)
         or gs[7] != "X"
     ):
-        raise ValueError("Invalid GS routing fields")
+        raise EnvelopeError("Invalid GS routing fields", "024")
     payload = rows[2:-1]
     ge = payload.pop() if payload and payload[-1][0] == "GE" else []
     sets = []
@@ -93,7 +147,7 @@ def split_wire(wire):
         if row[0] == "ST":
             sets.append([])
         if not sets or row[0] in {"GS", "GE", "ISA", "IEA"}:
-            raise ValueError("Unexpected envelope boundary")
+            raise EnvelopeError("Unexpected envelope boundary", "022")
         sets[-1].append(row)
     return Envelope(element, end, isa, gs, sets, ge, iea)
 
@@ -237,17 +291,48 @@ def receipt(env, sequence, now):
     return join_rows(rows, env.element, env.end), status
 
 
+def technical_ack(header, sequence, note, now):
+    """Build a TA1 interchange that echoes ISA13, ISA09 and ISA10 as received."""
+    element, component, end, isa = header
+    control = f"{sequence:09d}"
+    if len(control) > 9:
+        raise ValueError("Outbound control sequence exhausted")
+    out = ["ISA", "00", " " * 10, "00", " " * 10, "ZZ", isa[8], "ZZ", isa[6]]
+    out += [now.strftime("%y%m%d"), now.strftime("%H%M"), "U", "00401", control]
+    out += ["0", "T", component]
+    ta1 = ["TA1", isa[13], isa[9], isa[10], "R", note]
+    return join_rows([out, ta1, ["IEA", "0", control]], element, end)
+
+
 def receive(wire, ledger):
-    env = split_wire(wire)
+    """Return a 997 and its AK9 status, or raise InterchangeRejected with a TA1.
+
+    Faults that leave no echoable ISA13, date, time and partner IDs still raise
+    a plain ValueError. Neither path claims the inbound control number.
+    """
+    try:
+        env, fault = split_wire(wire), None
+    except EnvelopeError as error:
+        header = interchange_header(wire) if error.note else None
+        if header is None:
+            raise
+        env, fault = None, (error.note, str(error))
     with closing(sqlite3.connect(ledger, timeout=10)) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS receipts (
             sequence INTEGER PRIMARY KEY, sender TEXT, receiver TEXT, control TEXT,
             UNIQUE(sender, receiver, control))""")
-        try:
-            row = db.execute(
-                "INSERT INTO receipts(sender, receiver, control) VALUES (?, ?, ?)",
-                (env.isa[6], env.isa[8], env.isa[13]),
-            )
-        except sqlite3.IntegrityError as error:
-            raise ValueError("Duplicate interchange control number") from error
-        return receipt(env, row.lastrowid, datetime.now(UTC))
+        claim = "INSERT INTO receipts(sender, receiver, control) VALUES (?, ?, ?)"
+        if env:
+            try:
+                row = db.execute(claim, (env.isa[6], env.isa[8], env.isa[13]))
+            except sqlite3.IntegrityError as error:
+                header = interchange_header(wire)
+                if header is None:
+                    raise ValueError("Duplicate interchange control number") from error
+                fault = ("025", "Duplicate interchange control number")
+            else:
+                return receipt(env, row.lastrowid, datetime.now(UTC))
+        # A TA1 is an outbound interchange, so it takes the next control number.
+        row = db.execute(claim, (header[3][6], header[3][8], None))
+        ack = technical_ack(header, row.lastrowid, fault[0], datetime.now(UTC))
+    raise InterchangeRejected(fault[1], fault[0], header[3], ack)
