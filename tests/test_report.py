@@ -42,3 +42,14 @@ def test_report_escapes_untrusted_wire_and_filename(tmp_path):
     page = render([path])
     assert "<payload>" not in page and "<script>unexpected()" not in page
     assert "&lt;payload&gt;" in page and "&lt;script&gt;" in page
+
+
+def test_report_rejects_a_non_ascii_file_without_dropping_the_session(tmp_path):
+    order = Path("examples/order.edi")
+    binary = tmp_path / "latin1.edi"
+    binary.write_bytes(order.read_bytes().replace(b"PAPER-BOX", b"PAPER-B\xd6X"))
+    page = render([order, binary])
+    assert "Non-ASCII byte 0xD6 at offset" in page
+    assert "PAPER-B\\xd6X" in page
+    assert "<b>1</b><small>Accepted</small>" in page
+    assert "<b>1</b><small>Need review</small>" in page

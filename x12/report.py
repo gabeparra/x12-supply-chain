@@ -48,9 +48,13 @@ def transaction_view(tx):
 
 
 def inspect_file(path, ledger):
-    wire = path.read_text(encoding="ascii")
+    raw = path.read_bytes()
+    wire = raw.decode("ascii", "backslashreplace")
     title, route, controls, body, ack = path.name, "", "", "", ""
     try:
+        if not raw.isascii():
+            offset = next(i for i, byte in enumerate(raw) if byte > 0x7F)
+            raise ValueError(f"Non-ASCII byte 0x{raw[offset]:02X} at offset {offset}")
         env = split_wire(wire)
         kind = env.sets[0][0][1] if env.sets and len(env.sets[0][0]) > 1 else ""
         title = TITLES.get(kind, path.name)
