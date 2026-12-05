@@ -1,0 +1,81 @@
+{
+  "element_separator": "*",
+  "terminator": "~",
+  "isa": [
+    "00",
+    "          ",
+    "00",
+    "          ",
+    "ZZ",
+    "LAB-SENDER     ",
+    "ZZ",
+    "LAB-RECEIVER   ",
+    "260117",
+    "0935",
+    "U",
+    "00401",
+    "000000041",
+    "0",
+    "T",
+    ":"
+  ],
+  "gs": [
+    "PO",
+    "LAB-SENDER",
+    "LAB-RECEIVER",
+    "20260117",
+    "0935",
+    "41",
+    "X",
+    "004010"
+  ],
+  "transactions": [
+    {
+      "type": "850",
+      "control": "0100",
+      "segment_count": "6",
+      "body": [
+        {
+          "segment": "BEG",
+          "purpose": "00",
+          "order_type": "NE",
+          "order_id": "ORDER-12",
+          "release": "",
+          "order_date": "20260115"
+        },
+        {
+          "segment": "PO1",
+          "line": "01",
+          "quantity": "4",
+          "unit": "EA",
+          "unit_price": "3.25",
+          "basis": "",
+          "item_qualifier": "SK",
+          "sku": "PAPER-BOX"
+        },
+        {
+          "segment": "PO1",
+          "line": "02",
+          "quantity": "2",
+          "unit": "EA",
+          "unit_price": "1.50",
+          "basis": "",
+          "item_qualifier": "SK",
+          "sku": "RED-TAPE"
+        },
+        {
+          "segment": "CTT",
+          "line_count": "2"
+        }
+      ]
+    }
+  ],
+  "ge": [
+    "1",
+    "41"
+  ],
+  "iea": [
+    "1",
+    "000000041"
+  ]
+}

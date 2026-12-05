@@ -1,0 +1,98 @@
+{
+  "element_separator": "*",
+  "terminator": "~",
+  "isa": [
+    "00",
+    "          ",
+    "00",
+    "          ",
+    "ZZ",
+    "LAB-SENDER     ",
+    "ZZ",
+    "LAB-RECEIVER   ",
+    "260117",
+    "0935",
+    "U",
+    "00401",
+    "000000042",
+    "0",
+    "T",
+    ":"
+  ],
+  "gs": [
+    "SH",
+    "LAB-SENDER",
+    "LAB-RECEIVER",
+    "20260117",
+    "0935",
+    "42",
+    "X",
+    "004010"
+  ],
+  "transactions": [
+    {
+      "type": "856",
+      "control": "0100",
+      "segment_count": "10",
+      "body": [
+        {
+          "segment": "BSN",
+          "purpose": "00",
+          "shipment_id": "SHIP-12",
+          "ship_date": "20260116",
+          "ship_time": "0930"
+        },
+        {
+          "segment": "HL",
+          "level_id": "1",
+          "parent": "",
+          "level": "S"
+        },
+        {
+          "segment": "HL",
+          "level_id": "2",
+          "parent": "1",
+          "level": "I"
+        },
+        {
+          "segment": "LIN",
+          "assigned_id": "",
+          "item_qualifier": "SK",
+          "sku": "PAPER-BOX"
+        },
+        {
+          "segment": "SN1",
+          "assigned_id": "",
+          "shipped": "4",
+          "unit": "EA"
+        },
+        {
+          "segment": "HL",
+          "level_id": "3",
+          "parent": "1",
+          "level": "I"
+        },
+        {
+          "segment": "LIN",
+          "assigned_id": "",
+          "item_qualifier": "SK",
+          "sku": "RED-TAPE"
+        },
+        {
+          "segment": "SN1",
+          "assigned_id": "",
+          "shipped": "2",
+          "unit": "EA"
+        }
+      ]
+    }
+  ],
+  "ge": [
+    "1",
+    "42"
+  ],
+  "iea": [
+    "1",
+    "000000042"
+  ]
+}
