@@ -14,6 +14,8 @@ python3 -m x12 report examples/order.edi examples/shipment.edi examples/invoice.
 
 Open `interchanges.html` in a browser. The report runs locally with a temporary ledger. Pass the same file twice to see duplicate handling. The dark panels and blue selection state follow [my portfolio](https://gabrielparra.dev).
 
+![A repeated order rejected with a TA1 duplicate notice](docs/interchange-ta1.png)
+
 ## Try it
 
 Python 3.12 and uv run the checks. The translator itself uses only the Python standard library.
