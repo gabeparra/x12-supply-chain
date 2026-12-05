@@ -3,6 +3,7 @@ import json
 import sys
 from pathlib import Path
 
+from .report import render
 from .translator import parse, receive, serialize
 
 
@@ -16,8 +17,15 @@ def main():
         command.add_argument("file", type=Path)
         if name == "receive":
             command.add_argument("--ledger", required=True)
+    report = commands.add_parser(
+        "report", help="inspect a disposable receiver session as HTML"
+    )
+    report.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args()
     try:
+        if args.command == "report":
+            print(render(args.files))
+            return 0
         data = args.file.read_text(encoding="ascii")
         if args.command == "decode":
             print(json.dumps(parse(data), indent=2))

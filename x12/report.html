@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Interchange desk | Gabriel Parra</title><style>*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#090a0d;--panel:#101319;--raised:#171d26;--line:#293240;--ink:#eef0f4;--muted:#a1adbf;--blue:#78ccf4;--green:#89d7ab;--amber:#eebe79;--mono:ui-monospace,"SF Mono",Consolas,monospace;font:16px/1.5 Inter,system-ui,sans-serif}
+body{margin:0;color:var(--ink);background:var(--bg)}
+main,header,.foot{width:min(1152px,calc(100% - 64px));margin-inline:auto}
+.mast{border-bottom:1px solid var(--line);background:#0d1015}
+header,.brand,.identity,.panel-head,.entry,.meta,.foot,.tools{display:flex;align-items:center;gap:12px}
+header{min-height:57px;justify-content:space-between}
+a{color:var(--blue);text-underline-offset:4px}a:hover{color:white}
+.brand{text-decoration:none;color:var(--ink);font-weight:650}.monogram{display:grid;place-items:center;width:32px;height:30px;background:#133345;border:1px solid #245a76;border-radius:5px;color:var(--blue);font:600 16px var(--mono);letter-spacing:-1px}
+.path,.eyebrow,.label,.chip,.ident,.minor,.pill,.foot,dt,th,.stat small,.navitem small{font:12px/1.5 var(--mono)}
+.path,.minor,.foot,dt,th,.navitem small{color:var(--muted)}.eyebrow,.label{color:var(--blue);letter-spacing:.09em;text-transform:uppercase}.path{overflow-wrap:anywhere}
+.intro{padding:36px 0 24px}.intro h1{margin:5px 0 7px;font-size:clamp(32px,4vw,50px);line-height:1.08;letter-spacing:-.055em;font-weight:640}
+.intro p{margin:0;color:var(--muted);font-size:16px;max-width:75ch}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:8px;background:var(--panel);margin:0 0 18px}
+.stat{padding:13px 20px;display:flex;align-items:baseline;gap:10px}.stat+.stat{border-left:1px solid var(--line)}.stat b{font:560 25px/1.2 var(--mono);color:var(--ink)}.stat small{text-transform:uppercase;color:var(--muted);letter-spacing:.04em}
+.workspace{display:grid;grid-template-columns:minmax(200px,.9fr) minmax(0,2.6fr);align-items:start;gap:14px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0;overflow:hidden}
+.panel-head{padding:16px 20px;justify-content:space-between;border-bottom:1px solid var(--line)}h2{margin:0;font-size:21px;line-height:1.22;letter-spacing:-.035em}h3{margin:0;font-size:16px;letter-spacing:-.02em}
+.panel-head h2,.section-title{font-size:16px;font-weight:620}.navlist{padding:7px;display:grid;gap:4px}.navitem{display:block;text-decoration:none;color:var(--ink);padding:10px 12px;border:1px solid transparent;border-radius:5px}.navitem strong,.navitem small{display:block}.navitem strong{font-size:14px;font-weight:590}.navitem:hover,.navitem[aria-current=true]{background:#142531;border-color:#285573}.navitem[aria-current=true] strong{color:var(--blue)}
+.report-head{padding:20px 22px;border-bottom:1px solid var(--line);background:linear-gradient(110deg,#13212b,#101319 75%)}.report-head h2{font-size:clamp(24px,3vw,34px);margin:6px 0 8px}.meta{color:var(--muted);font-size:14px;flex-wrap:wrap}
+.pill,.chip{border:1px solid var(--line);border-radius:4px;padding:2px 7px;display:inline-block;color:var(--blue);background:#131c24;white-space:nowrap}.pill.ok{color:var(--green);border-color:#304f40;background:#12261d}.pill.warn{color:var(--amber);border-color:#655035;background:#2c2215}
+.section{padding:16px 22px}.section+.section,details{border-top:1px solid var(--line)}.section h3{margin-bottom:12px}.section p{margin:0;color:var(--muted)}
+dl{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}dd{margin:3px 0 0;overflow-wrap:anywhere;font:15px/1.45 var(--mono)}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:400}td,th{padding:8px 6px 8px 0;border-bottom:1px solid var(--line)}td{font-size:14px}tr:last-child td{border:0}.scroller{overflow:auto}.number{font-family:var(--mono);font-variant-numeric:tabular-nums}
+details{padding:0 22px}summary{cursor:pointer;padding:13px 0;color:var(--blue);font-size:14px}pre{max-height:23rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono);color:#cdd9e9;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:12px}
+.foot{justify-content:space-between;margin-block:20px 32px}.foot a{color:var(--muted)}button,input,select{font:inherit}.skip{position:absolute;left:-100vw}.skip:focus{left:10px;top:7px;background:var(--bg);padding:8px;z-index:2}:focus-visible{outline:2px solid var(--blue);outline-offset:3px}[hidden]{display:none!important}
+@media(max-width:700px){main,header,.foot{width:calc(100% - 28px)}.intro{padding:24px 0 18px}.workspace{grid-template-columns:1fr}.navlist{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{padding:9px;gap:4px;flex-direction:column}.stat b{font-size:22px}.stat small{font-size:10px}.section,.report-head,.panel-head{padding:14px}.path{font-size:10px}.foot{align-items:flex-start;gap:12px}.navitem{padding:8px}.section dl{grid-template-columns:repeat(2,minmax(0,1fr))}}</style></head>
+<body><a class="skip" href="#main">Skip to report</a><div class="mast"><header><a class="brand" href="https://gabrielparra.dev"><span class="monogram" aria-hidden="true">gp</span> Gabriel Parra</a><span class="path">labs / x12-supply-chain</span></header></div>
+<main id="main"><div class="intro"><div class="eyebrow">EDI / X12 004010</div><h1>Interchange desk</h1><p>Inspect each document, its envelope controls and the 997 returned by the receiver.</p></div>
+<div class="stats" aria-label="Session totals">$stats</div><div class="workspace"><nav class="panel" aria-label="Inbox"><div class="panel-head"><h2>Inbox</h2></div><div class="navlist">$nav</div></nav><div id="records">$records</div></div></main>
+<footer class="foot"><span>Synthetic supply-chain documents · Local receipt ledger</span><a href="https://github.com/gabeparra/x12-supply-chain">Source on GitHub ↗</a></footer>
+<script>
+const links = Array.from(document.querySelectorAll(".navitem"));
+function selectRecord() {
+  const active = links.find(link => link.hash === location.hash) || links[0];
+  for (const link of links) {
+    const chosen = link === active;
+    document.getElementById(link.hash.slice(1)).hidden = !chosen;
+    if (chosen) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  }
+}
+addEventListener("hashchange", selectRecord);
+selectRecord();
+</script></body></html>

@@ -2,6 +2,18 @@
 
 A Python translator for three synthetic X12 004010 documents. An order for four paper boxes and two rolls of tape becomes a ship notice and a $16.00 invoice in the sample files. Each file is a separate interchange. The translator reads the business fields into editable JSON, writes the JSON back to X12 and can act as a receiver that returns a 997 functional acknowledgment.
 
+![Interchange desk showing the purchase order and its functional acknowledgment](docs/interchange-desk.png)
+
+## Inspect an interchange
+
+Open a receiver session in the **Interchange desk**. Its inbox shows the real acknowledgment for each file, the envelope controls and the translated lines. Expand a record to read its source, named JSON or complete 997.
+
+```sh
+python3 -m x12 report examples/order.edi examples/shipment.edi examples/invoice.edi > interchanges.html
+```
+
+Open `interchanges.html` in a browser. The report runs locally with a temporary ledger. Pass the same file twice to see duplicate handling. The dark panels and blue selection state follow [my portfolio](https://gabrielparra.dev).
+
 ## Try it
 
 Python 3.12 and uv run the checks. The translator itself uses only the Python standard library.
