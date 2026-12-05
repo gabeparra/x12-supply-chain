@@ -57,14 +57,16 @@ FIELDS = {
     "SN1": ("assigned_id:blank", "shipped:quantity", "unit:=EA"),
 }
 GROUPS = {"PO": "850", "SH": "856", "IN": "810"}
-PATTERNS = {
-    "id": r"[A-Za-z0-9-]{1,12}",
-    "parent": r"[A-Za-z0-9-]{0,12}",
-    "quantity": r"[0-9]{1,7}",
-    "price": r"[0-9]{1,7}(\.[0-9]{1,4})?",
-    "count": r"[0-9]{1,6}",
-    "amount": r"[0-9]{1,15}",
+# Test lexical form separately from width so AK403 distinguishes a length
+# violation (5) from an invalid character (6).
+TEXT_FIELDS = {
+    "id": (r"[A-Za-z0-9-]+", 12),
+    "parent": (r"[A-Za-z0-9-]*", 12),
+    "quantity": (r"[0-9]+", 7),
+    "count": (r"[0-9]+", 6),
+    "amount": (r"[0-9]+", 15),
 }
+FIXED_WIDTH = {"date": 8, "time": 4, "level": 1}
 
 
 def valid_date(value):
@@ -92,6 +94,9 @@ def field_error(rule, value):
         return "1"
     if rule == "blank":
         return "7" if value else None
+    width = len(rule) - 1 if rule.startswith("=") else FIXED_WIDTH.get(rule)
+    if width is not None and len(value) != width:
+        return "4" if len(value) < width else "5"
     if rule.startswith("="):
         return "7" if value != rule[1:] else None
     if rule == "level":
@@ -100,13 +105,15 @@ def field_error(rule, value):
         return None if valid_date(value) else "8"
     if rule == "time":
         return None if valid_time(value) else "9"
-    if not re.fullmatch(PATTERNS[rule], value):
-        return (
-            "5"
-            if re.fullmatch(r"[A-Za-z0-9-]+", value) and rule in {"id", "parent"}
-            else "6"
-        )
-    return None
+    if rule == "price":
+        if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value):
+            return "6"
+        whole, _, fraction = value.partition(".")
+        return "5" if len(whole) > 7 or len(fraction) > 4 else None
+    pattern, maximum = TEXT_FIELDS[rule]
+    if not re.fullmatch(pattern, value):
+        return "6"
+    return "5" if len(value) > maximum else None
 
 
 def read_segment(rows, index, tag):
