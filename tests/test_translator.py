@@ -82,7 +82,6 @@ def test_rejects_with_localized_997(name, before, after, expected):
         ("LAB-SENDER     *", "LAB-SENDER*"),
         ("*ZZ*LAB-SENDER", "*01*LAB-SENDER"),
         ("*000000041*0*T", "*00000004A*0*T"),
-        ("ST*850*0100", "ST*850*AB"),
     ],
 )
 def test_unaddressable_input_does_not_consume_control_number(tmp_path, old, new):
@@ -114,6 +113,8 @@ def test_unaddressable_input_does_not_consume_control_number(tmp_path, old, new)
         ("~GE*", "~ISA~GE*", "022"),
         ("~IEA*1*000000041~", "~", "023"),
         ("*41*X*", "*ABC*X*", "024"),
+        ("ST*850*0100", "ST*850*AB", "024"),
+        ("GE*1*41~", "GE*1*41*9~", "024"),
         ("*LAB-SENDER*LAB-RECEIVER*", "*LAB-SENDER*LAB-R0CEIVER*", "024"),
         ("*LAB-SENDER*LAB-RECEIVER*", "*LAB-SENDEWR*LAB-RECEIVER*", "024"),
     ],

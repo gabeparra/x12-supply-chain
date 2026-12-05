@@ -56,7 +56,7 @@ An envelope the receiver can't accept gets a TA1 instead, also with exit code 2.
 | 021 | IEA01 doesn't match the number of GS segments |
 | 022 | An envelope segment inside the functional group |
 | 023 | Missing final terminator or IEA |
-| 024 | Unusable GS, GS02 or GS03 that differs from the ISA partners, a second functional group, composite elements or nonprintable characters |
+| 024 | Unusable GS or GE, GS02 or GS03 that differs from the ISA partners, an ST02 that can't be echoed in AK2, an empty or second functional group, composite elements or nonprintable characters |
 | 025 | Duplicate interchange control number |
 
 This receiver never processes a group inside a faulty envelope, so TA104 is always R. Azure Logic Apps marks some of these codes E (accepted with errors) under its own engine policy. [TA1 reference](https://learn.microsoft.com/en-us/azure/logic-apps/logic-apps-enterprise-integration-x12-ta1-acknowledgment)

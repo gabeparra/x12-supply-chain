@@ -164,13 +164,13 @@ def group_fault(env):
     if not env.ge:
         return "3"
     if len(env.ge) != 3 or not digits(env.ge[1], 1, 6):
-        raise ValueError("Malformed GE")
+        raise EnvelopeError("Malformed GE", "024")
     if env.ge[2] != env.gs[6]:
         return "4"
     if int(env.ge[1]) != len(env.sets):
         return "5"
     if not env.sets:
-        raise ValueError("Empty functional group")
+        raise EnvelopeError("Empty functional group", "024")
     return None
 
 
@@ -255,7 +255,7 @@ def receipt(env, sequence, now):
                 or not re.fullmatch(r"[0-9]{3}", st[1])
                 or not re.fullmatch(r"[A-Za-z0-9]{4,9}", st[2])
             ):
-                raise ValueError("Unaddressable transaction")
+                raise EnvelopeError("Unaddressable transaction", "024")
             body.append(["AK2", st[1], st[2]])
             try:
                 transaction(rows, GROUPS[gs[1]], seen)
@@ -336,7 +336,18 @@ def receive(wire, ledger):
                     raise ValueError("Duplicate interchange control number") from error
                 fault = ("025", "Duplicate interchange control number")
             else:
-                return receipt(env, row.lastrowid, datetime.now(UTC))
+                try:
+                    return receipt(env, row.lastrowid, datetime.now(UTC))
+                except EnvelopeError as error:
+                    # The group can't be acknowledged, so release the claim and
+                    # answer the readable interchange with a TA1 instead.
+                    db.execute(
+                        "DELETE FROM receipts WHERE sequence = ?", (row.lastrowid,)
+                    )
+                    header = interchange_header(wire)
+                    if header is None or not error.note:
+                        raise
+                    fault = (error.note, str(error))
         # A TA1 is an outbound interchange, so it takes the next control number.
         row = db.execute(claim, (header[3][6], header[3][8], None))
         ack = technical_ack(header, row.lastrowid, fault[0], datetime.now(UTC))
